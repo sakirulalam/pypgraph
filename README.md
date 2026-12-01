@@ -1,125 +1,172 @@
 # pypgraph
 
-Python implementation of the P-graph (Process Graph) framework for Process Network Synthesis.
+A small, dependency-free Python implementation of the **P-graph** (Process
+Graph) framework for Process Network Synthesis, covering the two classical
+combinatorial algorithms of the framework:
 
-**Developed at**: Department of Chemical Engineering, Bangladesh University of Engineering and Technology (BUET) for a thesis titled "FRAMEWORK DEVELOPMENT FOR BIOREFINERY PROCESS REPOSITORY AND SUPERSTRUCTURE GENERATION FOR LCA METRIC BASED DECISION MAKING" by Mohammed Sakirul Alam and Ranat Das Prangon. The thesis has been supervised by [Dr. Kawnish Kirtania](https://scholar.google.com/citations?user=NLHH67QAAAAJ&hl=en).
+- **MSG** — Maximal Structure Generation
+- **SSG** — Solution Structure Generation
 
+The algorithms have no required dependencies; visualisation is an optional
+extra.
+
+<p align="center">
+  <img src="assets/superstructure.png" alt="Maximal structure (superstructure) of the example network" width="320">
+</p>
+<p align="center"><sub>A generated superstructure (maximal structure) of the example network.</sub></p>
 
 ## Background: P-graph
 
-P-graph (Process Graph) is a directed bipartite graph-based methodology developed by **Ferenc Friedler** and **L.T. Fan** for modeling and optimizing process networks. It was first introduced in their groundbreaking work on process network synthesis (PNS) in 1992.
+P-graph (Process Graph) is a directed bipartite graph methodology developed by
+**Ferenc Friedler** and **L. T. Fan** for modelling and synthesising process
+networks, introduced in their work on process network synthesis (PNS) in 1992.
 
-### What is P-graph?
+A process network is represented as a bipartite graph with two kinds of node:
 
-P-graph is used to represent process networks as a bipartite graph with two types of nodes:
+- **Material (M) nodes** — raw materials, products and intermediate materials.
+- **Operation (O) nodes** — transformations that convert input materials into
+  output materials.
 
-- **Material (M) nodes**: Represent input and output materials (raw materials, products, and intermediate materials)
-- **Operation (O) nodes**: Represent transformation operations that convert input materials into output materials
+Directed arcs capture the relationships:
 
-The graph captures the relationships between materials and operations through directed edges:
-- An edge from an operation (O) to a material (M) indicates that M is produced by O
-- An edge from a material (M) to an operation (O) indicates that M is consumed by O
+- an arc from an operation **O** to a material **M** means **M** is produced by **O**;
+- an arc from a material **M** to an operation **O** means **M** is consumed by **O**.
 
 ### Applications
 
-P-graph methodology is widely used in:
-- **Chemical process design**: Finding optimal process configurations
-- **Process network synthesis**: Determining economically optimal production routes
-- **Energy systems**: Optimizing energy conversion networks
-- **Supply chain optimization**: Planning material flow networks
-- **Workflow modeling**: Representing business process flows
+P-graph methodology is used in, among others:
+
+- Chemical process design — finding feasible process configurations
+- Process network synthesis — determining production routes
+- Energy systems — energy conversion networks
+- Supply chain and workflow modelling — material and process flows
 
 ## Installation
 
 ### Requirements
 
-- Python 3.7+
-- NetworkX
-- Matplotlib
-- Pydot (for graph visualization)
-- Graphviz (system dependency, required for PNG output)
+- Python 3.10+
+- No required dependencies for the algorithms
+- NetworkX, Pydot and a system Graphviz install for visualisation only
 
 ### Setup
 
-1. Clone or download this repository
-2. Install dependencies:
-
 ```bash
-pip install -r requirements.txt
+pip install -e .          # algorithms only
+pip install -e .[viz]     # adds PNG and DOT output
+pip install -e .[dev]     # adds pytest and ruff
+```
+
+The package installs as `pypgraph`. Visualisation is an optional extra so the
+algorithms can be used, and deployed, without a rendering stack.
+
+### Repository layout
+
+```
+src/pypgraph/     the package: core, model, viz, exceptions
+tests/            pytest suite, including a characterisation baseline
+examples/         a runnable driver script (see examples/README.md)
+graphs/           generated images (gitignored)
 ```
 
 ## Usage
 
-### Basic Concepts
+### Basic concepts
 
-The pypgraph module provides three main classes:
+The package provides three main classes.
 
 #### 1. Material
+
 Represents a material in the process network:
 
 ```python
-from pgraph import Material
+from pypgraph import Material
 
-# Create materials
 raw_material_A = Material("Raw Material A")
 product_B = Material("Product B")
+
+# Pass an explicit id when the same node may be built more than once, e.g. when
+# loading from a file or a database, so the copies compare and hash as one node.
+starch = Material("Starch", id="starch")
 ```
 
 #### 2. Operation
-Represents a transformation operation that converts input materials to output materials:
+
+Represents a transformation that converts input materials into output materials:
 
 ```python
-from pgraph import Operation, Material
-
-input_materials = {raw_material_A, raw_material_C}
-output_materials = {product_B}
+from pypgraph import Operation
 
 operation = Operation(
     name="u1",
-    m_in=input_materials,
-    m_out=output_materials
+    m_in={raw_material_A, raw_material_C},
+    m_out={product_B},
 )
 ```
 
+Several operations may perform the same conversion while representing different
+technologies; they stay distinct nodes because each carries its own identifier.
+
 #### 3. StructuralModel
-Defines the overall process network structure with products, raw materials, and operations:
+
+Defines the overall network with products, raw materials and operations:
 
 ```python
-from pgraph import StructuralModel
+from pypgraph import StructuralModel
 
-products = {product_B}  # Target products to produce
-raw_materials = {raw_material_A, raw_material_C}  # Available raw materials
-operations = {operation_u1, operation_u2, ...}    # All possible operations
+products = {product_B}                             # target products
+raw_materials = {raw_material_A, raw_material_C}    # available raw materials
+operations = {operation_u1, operation_u2}          # all candidate operations
 
-# Create structural model
 model = StructuralModel(P=products, R=raw_materials, O=operations)
 ```
 
-### Key Methods
+### Key methods
 
-#### Generate Maximal Structure
-Returns the maximal structure containing all possible materials and operations that can be used:
+#### Generate the maximal structure (MSG)
+
+Returns the maximal structure: all materials and operations that can take part
+in producing the products from the raw materials.
 
 ```python
 maximal_structure = model.generate_maximal_structure()
-maximal_structure.write_png_pydot('maximal_structure.png')
+maximal_structure.write_png_pydot("maximal_structure.png")
 ```
 
-#### Generate Solution Structures
-Finds all feasible solution structures that can produce the target products from raw materials:
+Returns a null graph (test with `.isnull`) when the products cannot all be
+reached. The maximal structure *is* the superstructure: it contains every
+solution structure (see the figure at the top of this README).
+
+#### Generate solution structures (SSG)
+
+Enumerates every feasible solution structure that produces the target products
+from the raw materials.
 
 ```python
 solution_structures = model.generate_solution_structures()
 for i, solution in enumerate(solution_structures):
-    solution.write_png_pydot(f'solution_{i}.png')
+    solution.write_png_pydot(f"solution_{i}.png")
 ```
 
-### Complete Example
+The structures are distinct — no operation set appears twice — and come back in
+a stable order, so two runs of the same model give the same list.
+
+SSG is exponential in the number of operations producing a shared material. When
+running it on input you did not choose, bound it:
 
 ```python
-from pgraph import Material, Operation, StructuralModel
-from datetime import datetime
-import os
+from pypgraph import EnumerationLimitExceeded
+
+try:
+    structures = model.generate_solution_structures(max_structures=5000, timeout_s=20)
+except EnumerationLimitExceeded as exc:
+    print(exc)   # partial results are deliberately not returned
+```
+
+### Complete example
+
+```python
+from pypgraph import Material, Operation, StructuralModel
 
 # Define materials
 A = Material("A")
@@ -133,66 +180,83 @@ u1 = Operation("u1", m_in={A, C}, m_out={B})
 u2 = Operation("u2", m_in={B}, m_out={D, E})
 u3 = Operation("u3", m_in={D}, m_out={C})
 
-# Set of all operations
 operations = {u1, u2, u3}
+products = {E}           # want to produce material E
+raw_materials = {A}      # only have access to material A
 
-# Define target products and raw materials
-products = {E}           # Want to produce material E
-raw_materials = {A}      # Only have access to material A
-
-# Create structural model
 model = StructuralModel(P=products, R=raw_materials, O=operations)
 
-# Create output folder with timestamp
-output_folder = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-os.makedirs(output_folder, exist_ok=True)
-
-# Generate and visualize structures
-model.write_png_pydot(os.path.join(output_folder, 'structure.png'))
-
 maximal_structure = model.generate_maximal_structure()
-maximal_structure.write_png_pydot(os.path.join(output_folder, 'maximal.png'))
+print("Maximal structure:", maximal_structure.signature())
 
 solutions = model.generate_solution_structures()
 for i, solution in enumerate(solutions):
-    solution.write_png_pydot(os.path.join(output_folder, f'solution_{i}.png'))
-    print(f'Solution {i}: {len(solution.o)} operations, {len(solution.m)} materials')
+    print(f"Solution {i}: {len(solution.o)} operations, {len(solution.m)} materials")
 ```
 
-## Visualization
+A runnable version over a larger abstract network is in `examples/example.py`.
 
-The module uses Graphviz (via pydot and NetworkX) to generate PNG visualizations of the process networks. Each node is colored and shaped as follows:
+## Testing
 
-- **Operation nodes**: Rectangular boxes (O-type nodes)
-- **Material nodes**: Elliptical shapes (M-type nodes)
+```bash
+pip install -e .[dev]
+pytest
+```
 
-## Limitations and Future Development
+The suite includes a characterisation test that pins the maximal structure and
+the full solution-structure enumeration for the example network by digest rather
+than by count, so a change that preserved the number of structures while
+altering which ones are returned still fails.
 
-### Current Features
+## Visualisation
 
-The current version (v1.0) provides:
-- Basic P-graph representation with materials and operations
-- Structural model creation and analysis
-- Maximal structure generation
-- Solution structure enumeration
-- Graph visualization via PNG output
+Visualisation uses Graphviz (via pydot and NetworkX) to render PNG and DOT
+output. Install the `viz` extra and a system Graphviz. Nodes are drawn as:
 
-### Planned Features
+- **Operation nodes** — rectangular boxes (O-type)
+- **Material nodes** — plain/elliptical shapes (M-type)
 
-The accelerated branch-and-bound method for process network optimization (as described in Friedler et al., 1996) is **not yet implemented** but is scheduled for future development. This feature will enable:
-- Optimal selection of cost-minimal solution structures
-- Mixed-integer programming (MIP) model solving
-- Economic evaluation of alternative process routes
-- Rigorous optimization of process networks
+```python
+model.write_png_pydot("structure.png")   # PNG
+dot_source = model.to_dot()               # Graphviz DOT string
+```
 
-Future versions will include this optimization capability to provide comprehensive process network synthesis functionality.
+## Roadmap
+
+Planned, not yet implemented:
+
+- [ ] **Accelerated Branch-and-Bound (ABB)** — the combinatorially accelerated
+  branch-and-bound algorithm of Friedler et al. (1996) for solving the MIP model
+  of process network synthesis, to select the cost-optimal solution structure(s)
+  from the superstructure. This adds the optimisation layer on top of the
+  structural generation (MSG/SSG) implemented here.
 
 ## References
 
-1. Friedler, F.; Huang, Y.W.; Fan, L.T. (1992). "Combinatorial Algorithms for Process Synthesis". *Computers & Chemical Engineering*, 16(Suppl 1), 313-320.
+1. Friedler, F.; Tarjan, K.; Huang, Y. W.; Fan, L. T. (1992). "Graph-theoretic
+   approach to process synthesis: axioms and theorems." *Chemical Engineering
+   Science*, 47(8), 1973–1988.
 
-2. Friedler, F.; Varga, J. B.; Feher, E.; Fan, L. T. (1996). "Combinatorially Accelerated Branch-and-Bound Method for Solving the MIP Model of Process Network Synthesis". In *State of the Art in Global Optimization* (pp. 609-626). Kluwer Academic Publishers.
+2. Friedler, F.; Varga, J. B.; Fan, L. T. (1995). "Decision-mapping: a tool for
+   consistent and complete decisions in process synthesis." *Chemical
+   Engineering Science*, 50(11), 1755–1768.
+
+3. Friedler, F.; Huang, Y. W.; Fan, L. T. (1992). "Combinatorial algorithms for
+   process synthesis." *Computers & Chemical Engineering*, 16(Suppl. 1), 313–320.
+
+4. Friedler, F.; Varga, J. B.; Feher, E.; Fan, L. T. (1996). "Combinatorially
+   accelerated branch-and-bound method for solving the MIP model of process
+   network synthesis." In *State of the Art in Global Optimization*, 609–626.
+   Kluwer Academic Publishers.
+
+## Acknowledgements
+
+**Developed at**: Department of Chemical Engineering, Bangladesh University of
+Engineering and Technology (BUET) for a thesis titled "FRAMEWORK DEVELOPMENT FOR
+BIOREFINERY PROCESS REPOSITORY AND SUPERSTRUCTURE GENERATION FOR LCA-BASED
+DECISION MAKING" by Mohammed Sakirul Alam and Ranat Das Prangon. The thesis has
+been supervised by Dr. Kawnish Kirtania.
 
 ## License
 
-See LICENSE file for details.
+pypgraph is released under the MIT License — see the [LICENSE](LICENSE) file.

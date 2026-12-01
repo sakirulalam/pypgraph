@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pypgraph"
+version = "0.2.0"
+description = "A P-graph implementation for process network synthesis: the MSG and SSG algorithms."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Mohammed Sakirul Alam" },
+    { name = "Ranat Das Prangon" },
+]
+keywords = ["p-graph", "process network synthesis", "process systems engineering", "MSG", "SSG"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = []
+
+[project.optional-dependencies]
+viz = ["networkx>=3.0", "pydot>=3.0"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+addopts = "-q --doctest-modules"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    # `P`, `R`, `O`, `M` are the P-graph literature's own names for the product,
+    # raw material, operation and material sets. Renaming them to satisfy the
+    # linter would make the code harder to check against the papers, which is
+    # the property that matters most here.
+    "E741",
+    # `id` shadows the builtin deliberately: it is the domain term for the node
+    # identifier and reads correctly at every call site.
+    "A002",
+]
